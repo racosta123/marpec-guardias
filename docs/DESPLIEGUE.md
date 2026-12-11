@@ -40,6 +40,31 @@ Se reclama de forma atómica: la segunda llamada responde `404` para siempre. De
 - `ALLOWED_ORIGIN` del Worker = `https://<usuario>.github.io` (el origen no incluye la ruta del repo).
 - Al conocer la URL del Worker, ajustar `js/config.js` y reemplazar `https://*.workers.dev` en la meta CSP de `index.html` por el host exacto del Worker.
 
+## Publicar el frontend en Netlify
+
+El sitio **no está conectado a GitHub**: no hay deploy automático al hacer push. Cada publicación es manual.
+
+1. Generar la copia limpia: `node tools/preparar-netlify.mjs https://marpec-guardias.netlify.app` (por omisión deja el resultado en `../marpec-netlify`, es decir `Desktop/marpec-netlify`; revisa que el archivo CSS/JS que cambiaste esté adentro antes de seguir).
+2. `npx netlify-cli` (`npm install -g netlify-cli` o instalarlo local) se ha colgado más de una vez en este equipo (antivirus/npx); no insistir más de ~2 min si pasa. Dos formas de publicar que sí funcionan:
+
+   ### A) A mano, arrastrando la carpeta (sin depender de npx)
+
+   1. En el navegador, entrar a **app.netlify.com → el sitio `marpec-guardias` → pestaña Deploys**.
+   2. Abrir el Explorador de Windows en `Desktop/marpec-netlify` y **arrastrar la carpeta completa** (no su contenido) sobre el recuadro de arrastre de la pestaña Deploys. Esto crea un deploy en borrador (preview), no toca producción todavía.
+   3. **Importante:** la URL de borrador (`<id>--marpec-guardias.netlify.app`) se queda en "Cargando…" para siempre — el Worker (`ALLOWED_ORIGIN`) solo acepta CORS desde el origen exacto de producción, no desde subdominios de preview. Por eso en un borrador solo se puede verificar que cargue el HTML/CSS/JS está correcto, nunca el login ni nada que dependa del Worker.
+   4. Si el cambio es pequeño y ya fue revisado (p. ej. solo CSS), usar el botón **"Publish deploy"** para promoverlo a producción y verificar ahí mismo en vivo. Si algo falla, usar el paso 3 (abajo) para volver atrás de inmediato.
+
+   ### B) Por la API de Netlify con el token ya guardado por `netlify-cli` (sin usar el CLI ni npx)
+
+   Sirve cuando el CLI se cuelga pero ya se inició sesión antes (`C:\Users\<usuario>\AppData\Roaming\netlify\Config\config.json` existe). El token vive solo en ese archivo local; **nunca se imprime, se copia a un commit ni se pega en ningún lado** — un script lo lee y lo usa únicamente como cabecera `Authorization: Bearer` de la API (`https://api.netlify.com/api/v1`).
+
+   1. `POST /sites/{site_id}/deploys` con body JSON `{ "files": { "/ruta": "sha1-del-archivo", ... }, "draft": true }` (hash de cada archivo de `marpec-netlify`) crea un deploy en borrador real (`"context": "deploy-preview"` en la respuesta) sin tocar `published_deploy` del sitio. Para cada hash listado en la respuesta (`required`) subir el archivo con `PUT /deploys/{deploy_id}/files/{ruta}` (cuerpo = bytes del archivo).
+   2. Igual que con el drag-and-drop, ese borrador no puede probar login/Worker por el CORS fijo — solo sirve para confirmar que el HTML/CSS/JS subido es el esperado (comparar bytes contra el archivo local).
+   3. Publicar a producción (o restaurar una versión anterior): `POST /sites/{site_id}/deploys/{deploy_id}/restore` — el mismo endpoint sirve para ambos casos, solo cambia a qué `deploy_id` apunta.
+   4. `GET /sites/{site_id}` (se puede usar el hostname como `site_id`, p. ej. `marpec-guardias.netlify.app`) da `published_deploy.id`: anotarlo **antes** de publicar nada, es el punto de restauración.
+
+3. Para volver a una versión anterior: en el panel **Deploys**, abrir el deploy previo que funcionaba y usar su botón **"Publish deploy"** (o el paso B.3 de arriba con su `deploy_id`) — no hace falta rehacer el build.
+
 ## Reconstruir lo vendorizado
 
 `npm install && npm run build:vendor` regenera `js/vendor/firebase.js`, `js/vendor/leaflet.js` + `css/vendor/leaflet.css` y `fonts/` desde `node_modules` (solo desarrollo; en ejecución solo se piden a un tercero las imágenes del mapa de administración: ver docs/SEGURIDAD.md).
