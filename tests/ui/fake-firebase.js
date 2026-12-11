@@ -99,6 +99,16 @@ store.visitantesVista = {
   v3: { visitanteId: "v3", sitioId: "siteB", sitioNombre: "Bodega Sur", supervisorUid: "sup2", nombre: "Visitante de otro sitio", visitaA: "X", motivo: "otro", empresa: "", placas: "", entradaMs: ahora - 3600e3, dentro: true, salidaMs: null },
 };
 
+store.panicoVista = {
+  pn1: { panicoId: "pn1", sitioId: "siteB", sitioNombre: "Bodega Sur", supervisorUid: "sup2", guardiaUid: "g-G002", guardiaNombre: "Gema Guardia", estado: "atendida", tsMs: ahora - 20 * 3600e3, recibidoMs: ahora - 20 * 3600e3, lat: 29.05, lng: -110.9, atendidaPorNombre: "Saúl Supervisor", atendidaPorRol: "supervisor", atendidaMs: ahora - 20 * 3600e3 + 4 * 60e3, notaAtencion: "Falsa alarma, el guardia tocó el botón sin querer." },
+};
+
+store.offlineVista = {
+  o1: { sitioId: "siteA", sitioNombre: "Plaza Norte", supervisorUid: "sup1", guardiaNombre: "Gael Guardia", tipo: "entrada", tsMs: ahora - 50 * 60e3, horaDispositivoMs: ahora - 50 * 60e3, recibidoMs: ahora - 10 * 60e3, estadoRevision: "pendiente" },
+  o2: { sitioId: "siteA", sitioNombre: "Plaza Norte", supervisorUid: "sup1", guardiaNombre: "Gael Guardia", tipo: "rondin", tsMs: ahora - 30 * 60e3, horaDispositivoMs: ahora - 30 * 60e3, recibidoMs: ahora - 5 * 60e3, estadoRevision: "pendiente" },
+  o3: { sitioId: "siteB", sitioNombre: "Bodega Sur", supervisorUid: "sup2", guardiaNombre: "Gema Guardia", tipo: "novedad", tsMs: ahora - 5 * 3600e3, horaDispositivoMs: ahora - 5 * 3600e3, recibidoMs: ahora - 4 * 3600e3, estadoRevision: "aceptado", revisionPorNombre: "Sara Supervisora" },
+};
+
 // ---- API mínima compatible con lo que importan las vistas ----
 export const initializeApp = () => ({});
 export const getFirestore = () => ({ __db: true });

@@ -13,7 +13,7 @@ mkdirSync(salida, { recursive: true });
 
 // Solo el frontend estático.
 const ARCHIVOS = ["index.html", "privacidad.html", "aviso-visitantes.html", "qr.html", "punto-qr.html", "manifest.webmanifest", "marpec-logo.png", "sw.js"];
-const CARPETAS = ["css", "js", "fonts", "icons"];
+const CARPETAS = ["css", "js", "fonts", "icons", "videos"];
 for (const a of ARCHIVOS) cpSync(a, join(salida, a));
 for (const c of CARPETAS) cpSync(c, join(salida, c), { recursive: true });
 
@@ -32,7 +32,7 @@ writeFileSync(mf, readFileSync(mf, "utf8").replace('"id": "/marpec-guardias/"', 
 
 // 3) Encabezados de seguridad equivalentes a los del Worker (GitHub Pages solo permitía meta; Netlify sí permite encabezados).
 const worker = /workerUrl:\s*"([^"]+)"/.exec(readFileSync(join(salida, "js/config.js"), "utf8"))[1];
-const csp = `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' ${origen} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com ${worker}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`;
+const csp = `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; media-src 'self'; connect-src 'self' ${origen} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com ${worker}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`;
 writeFileSync(join(salida, "_headers"), `/*
   Content-Security-Policy: ${csp}
   X-Content-Type-Options: nosniff
@@ -67,6 +67,9 @@ writeFileSync(join(salida, "_headers"), `/*
   Cache-Control: public, max-age=31536000, immutable
 
 /icons/*
+  Cache-Control: public, max-age=604800
+
+/videos/*
   Cache-Control: public, max-age=604800
 `);
 

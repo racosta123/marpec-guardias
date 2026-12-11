@@ -1,6 +1,6 @@
 // Service worker: solo cachea el "cascarón" estático de la app (HTML/CSS/JS/fuentes/logo).
 // NUNCA intercepta ni cachea peticiones al Worker ni a Firebase (credenciales y datos).
-const VERSION = "marpec-v17";
+const VERSION = "marpec-v18";
 const SHELL = [
   "./", "index.html", "privacidad.html", "manifest.webmanifest", "marpec-logo.png",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon-180.png",
@@ -27,6 +27,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return; // todo lo externo va directo a la red (incluye los mosaicos de OpenStreetMap: NO se cachean)
+  if (url.pathname.startsWith("/videos/")) return; // tutoriales: van directo a la red, nunca se cachean (no inflar el almacenamiento del celular)
 
   // Navegación: red primero, con respaldo offline.
   if (req.mode === "navigate") {

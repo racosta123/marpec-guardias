@@ -40,6 +40,18 @@ function irBoton(ctx, destino, texto = "Ir a ese módulo") {
   return h("button", { class: "btn chico primario", type: "button", onclick: () => ctx.irA(destino) }, texto);
 }
 
+// Botón «▶ Ver video»: el <video> se crea solo al tocarlo (nunca se precarga ni se guarda en caché offline).
+function videoBoton(archivo) {
+  if (!archivo) return null;
+  const boton = h("button", { class: "btn chico secundario", type: "button" }, "▶ Ver video");
+  const envoltura = h("div", {}, boton);
+  boton.addEventListener("click", () => {
+    boton.remove();
+    envoltura.append(h("video", { class: "ayuda-video", controls: true, autoplay: true, playsinline: true, preload: "none", src: `videos/${archivo}` }));
+  });
+  return envoltura;
+}
+
 // ---------------------------------------------------------------- Parte 1
 function partePreguntas(cont, ctx) {
   const todas = preguntasDe(ctx.user.rol);
@@ -59,7 +71,7 @@ function partePreguntas(cont, ctx) {
         h("summary", {}, p.q),
         h("ol", { class: "ayuda-pasos" }, p.pasos.map((x) => h("li", {}, x))),
         p.nota ? h("p", { class: "ayuda" }, p.nota) : null,
-        irBoton(ctx, p.ir)))));
+        h("div", { class: "ayuda-acciones" }, videoBoton(p.video), irBoton(ctx, p.ir))))));
     }
   };
   entrada.addEventListener("input", pintar);

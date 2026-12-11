@@ -11,6 +11,9 @@ Object.defineProperty(navigator, "onLine", { get: () => !window.__offline, confi
 window.__setOffline = (v) => { window.__offline = v; window.dispatchEvent(new Event(v ? "offline" : "online")); };
 const ok = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "x-server-time": String(Date.now() + window.__skew) } });
 const id = () => Math.random().toString(16).slice(2, 10);
+// Foto de relleno para grabar video: un JPEG gris simple (nunca una foto real), solo para que el modal no se vea roto.
+const FOTO_B64 = "/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAyAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAcHBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEwAAQEAAAAAAAAAAAAAAAAAAAAGAQEBAAAAAAAAAAAAAAAAAAAABBABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIAeABaAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AJIBYlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//Z";
+const fotoSimulada = () => { const bin = atob(FOTO_B64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new Response(bytes, { status: 200, headers: { "content-type": "image/jpeg" } }); };
 
 window.fetch = async (url, init = {}) => {
   const u = String(url);
@@ -45,9 +48,16 @@ window.fetch = async (url, init = {}) => {
   if (ruta === "/novedades") return ok({ ok: true, id: "nov-1", tsMs: Date.now() }, 201);
   if (ruta === "/visitantes/dentro") return ok({ sitioId: "siteA", dentro: [{ id: "v1", nombre: "Luis Pérez", visitaA: "Casa 12", motivo: "visita", empresa: "", placas: "ABC-123", entradaMs: Date.now() - 3600e3, guardiaNombre: "Gael Guardia" }] });
   if (ruta === "/visitantes/entrada" || ruta === "/visitantes/salida") return ok({ ok: true, id: "v-nuevo" }, 201);
-  if (ruta === "/incidencias/seguimiento") return ok({ ok: true, estado: body.estadoNuevo || "abierta" }, 201);
-  if (ruta === "/incidencias/foto" || ruta === "/visitantes/foto") return ok({ error: "simulado" }, 404);
-  if (ruta === "/admin/catalogo-incidencias") return ok({ ok: true, tipos: body.tipos });
+  if (ruta === "/incidencias/seguimiento") {
+    const inc = store.incidenciasResumen[body.incidenciaId];
+    if (inc) {
+      inc.seguimientos = [...(inc.seguimientos || []), { tipo: body.tipo, texto: body.texto, estadoNuevo: body.estadoNuevo, autorNombre: "Tú", tsMs: Date.now() }];
+      if (body.estadoNuevo) inc.estado = body.estadoNuevo;
+    }
+    return ok({ ok: true, estado: inc?.estado || "abierta" }, 201);
+  }
+  if (ruta === "/incidencias/foto" || ruta === "/visitantes/foto") return fotoSimulada();
+  if (ruta === "/admin/catalogo-incidencias") { store.configuracion.catalogos = { tiposIncidencia: body.tipos.map((t, i) => ({ id: t.id || "ti" + i, ...t })) }; return ok({ ok: true, tipos: body.tipos }); }
   if (ruta === "/bitacora/turno") return ok({ turnoId: "t5", sitioNombre: "Plaza Norte", guardiaNombre: "Gael Guardia", inicioMs: Date.now() - 3600e3, finMs: Date.now() + 3 * 3600e3, cerrado: false, notasEntrega: null,
     items: [{ tsMs: Date.now() - 3000e3, tipo: "entrada", titulo: "Entrada al turno", detalle: "" }, { tsMs: Date.now() - 2400e3, tipo: "novedad", titulo: "Novedad", detalle: "Se cambió la bombilla del pasillo." }, { tsMs: Date.now() - 1800e3, tipo: "visitante_entrada", titulo: "Entra visitante: Luis Pérez", detalle: "Visita a Casa 12 · visita" }, { tsMs: Date.now() - 1200e3, tipo: "incidencia", titulo: "Incidencia (alta): Robo", detalle: "Candado forzado", gravedad: "alta" }], visitantesDentro: [{ id: "v1", nombre: "Luis Pérez", entradaMs: Date.now() - 1800e3 }] });
   if (ruta === "/bitacora/anterior") return ok({ hay: true, bitacora: { sitioNombre: "Plaza Norte", guardiaNombre: "Gema Guardia", inicioMs: Date.now() - 13 * 3600e3, finMs: Date.now() - 1 * 3600e3, items: [{ tsMs: Date.now() - 5 * 3600e3, tipo: "novedad", titulo: "Novedad", detalle: "Portón 2 con falla." }, { tsMs: Date.now() - 3600e3, tipo: "salida", titulo: "Salida del turno", detalle: "Notas de entrega: llaves en caseta." }], visitantesDentro: [{ id: "v9", nombre: "Pedro Sigue Dentro", entradaMs: Date.now() - 4 * 3600e3 }] } });
@@ -73,15 +83,19 @@ window.fetch = async (url, init = {}) => {
     return ok({ ok: true, tsMs: Date.now(), punto: nombres[pid], hechos: n, total: 3, estado: n === 3 ? "completo" : "en_curso", completo: n === 3, siguiente: sig ? nombres[sig] : null }, 201);
   }
   if (ruta === "/rondines/ajuste") return ok({ ok: true, estado: "completo" }, 201);
-  if (ruta === "/rondines/foto") return ok({ error: "simulado" }, 404);
+  if (ruta === "/rondines/foto") return fotoSimulada();
   if (ruta === "/rondines/programa") return ok({ ok: true });
-  if (ruta === "/admin/puntos" || ruta === "/admin/puntos/actualizar" || ruta === "/admin/puntos/regenerar-qr") return ok({ ok: true, id: "pNuevo", version: 2 }, 201);
+  if (ruta === "/admin/puntos") { const pid = id(); const orden = Object.values(store.puntos).filter((p) => p.sitioId === body.sitioId).length + 1; store.puntos[pid] = { ...body, orden, qrVersion: 1, activo: true }; return ok({ ok: true, id: pid, version: 1 }, 201); }
+  if (ruta === "/admin/puntos/actualizar") { const { id: pid, ...r } = body; Object.assign(store.puntos[pid], r); return ok({ ok: true }); }
+  if (ruta === "/admin/puntos/regenerar-qr") { store.puntos[body.id].qrVersion++; return ok({ ok: true, version: store.puntos[body.id].qrVersion }); }
   if (ruta === "/puntos/qr-sitio") return ok({ sitio: { id: "siteA", nombre: "Plaza Norte" }, puntos: [{ id: "p1", nombre: "Portón", descripcion: "Entrada principal", orden: 1, version: 1, payload: "MPC2.p1.1.AAAAAAAAAAAAAAAAAAAAAA" }, { id: "p2", nombre: "Bodega", descripcion: "", orden: 2, version: 1, payload: "MPC2.p2.1.BBBBBBBBBBBBBBBBBBBBBB" }] });
   if (ruta === "/reportes/rondines") return ok({ desde: "x", hasta: "y", filas: Object.entries(store.rondines).map(([id, r]) => ({ id, ...r })), porSitioDia: [], total: { exigibles: 3, completos: 1, porcentaje: 33.3 } });
   if (ruta === "/asistencia/recalcular") return ok({ ok: true, turnos: 0 });
   if (ruta === "/relevo/notas") return ok({ hay: true, de: "Gema Guardia", cerrado: true, notas: "Portón 2 con falla. Llaves en caseta.", turnoId: "t0" });
-  if (ruta === "/selfies") return ok({ error: "simulado" }, 404);
-  if (["/ajustes", "/extras/resolver", "/relevo/autorizar-cierre"].includes(ruta)) return ok({ ok: true, extraEstado: "autorizado" }, 201);
+  if (ruta === "/selfies") return fotoSimulada();
+  if (ruta === "/ajustes") { const a = store.asistencias[body.turnoId]; if (a) a.ajustes = (a.ajustes || 0) + 1; return ok({ ok: true }, 201); }
+  if (ruta === "/extras/resolver") { const a = store.asistencias[body.turnoId]; if (a) { a.extraEstado = body.decision; a.extraResueltoPor = "Tú"; a.extraMotivo = body.motivo; } return ok({ ok: true, extraEstado: body.decision }, 201); }
+  if (ruta === "/relevo/autorizar-cierre") { const a = store.asistencias[body.turnoId]; if (a) { a.relevoAlerta = false; a.relevoRequerido = false; a.cierreAutorizadoPor = "Tú"; a.cierreMotivo = body.motivo; } return ok({ ok: true }, 201); }
   if (ruta === "/reportes/asistencia") {
     const filas = Object.entries(store.asistencias).map(([id, a]) => ({ id, ...a }));
     return ok({ desde: "x", hasta: "y", filas, resumen: [{ guardiaUid: "g-G001", guardiaNombre: "Gael Guardia", turnos: 2, cumplidos: 1, retardos: 1, faltas: 0, minutosExtra: 95, faltasPorRetardos: 0, faltasTotales: 0 }],
